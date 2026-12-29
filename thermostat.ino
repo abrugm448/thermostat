@@ -18,8 +18,12 @@ HASensorNumber co2Sensor("co2", HASensorNumber::PrecisionP0);
 
 int co2 = -1;
 
-// 5V Relay Module Example
+// 5V Relay Module
+// add cable to com (middle) and NO (normally open), this will give current if the relay is on/high
 const int RELAY_PIN = 4;
+HABinarySensor thermostatStatus("thermostat_status");
+HAButton thermostatOn("thermostat_on");
+HAButton thermostatOff("thermostat_off");
 
 int readCO2()
 {
@@ -49,6 +53,20 @@ int readCO2()
   return buf[3] * 256 + buf[4];
 }
 
+void thermostatOnTriggered(HAButton* button)
+{
+  digitalWrite(RELAY_PIN, HIGH);
+  thermostatStatus.setState(true); 
+  Serial.println("Thermostat on triggered");
+}
+
+void thermostatOffTriggered(HAButton* button)
+{
+  digitalWrite(RELAY_PIN, LOW);
+  thermostatStatus.setState(false); 
+  Serial.println("Thermostat off triggered");
+}
+
 void setupHa()
 {
   // Unique device idbased on MAC+
@@ -58,7 +76,7 @@ void setupHa()
   //
   // device info shown in home assistant
   device.setUniqueId(mac, sizeof(mac));
-  device.setName("CO2 meter");
+  device.setName("Thermostat");
   device.setSoftwareVersion("1.0.0");
   device.setManufacturer("Zelfbouw");
 
@@ -73,6 +91,20 @@ void setupHa()
   co2Sensor.setDeviceClass("carbon_dioxide");
   co2Sensor.setStateClass("measurement");
   co2Sensor.setUnitOfMeasurement("ppm");
+
+  //
+  // thermostat
+  thermostatStatus.setName("Thermostat");
+  thermostatStatus.setDeviceClass("running");
+  thermostatStatus.setIcon("mdi:thermostat");
+
+  thermostatOn.setName("Thermostat on");
+  thermostatOn.setIcon("mdi:thermostat");
+  thermostatOn.onCommand(thermostatOnTriggered);
+
+  thermostatOff.setName("Thermostat off");
+  thermostatOff.setIcon("mdi:thermostat");
+  thermostatOff.onCommand(thermostatOffTriggered);
 
   //
   // connect to Mosquitto
@@ -92,9 +124,9 @@ void setup()
 
   Serial2.begin(9600, SERIAL_8N1, 16, 17);  // RX=16, TX=17
 
-  pinMode(RELAY_PIN, OUTPUT); // activate relais pin
+  pinMode(RELAY_PIN, OUTPUT);  // activate relais pin
 
-  uint8_t mac[6] = { 0x02, 0x12, 0x34, 0x56, 0x78, 0x9A };// needs to be unique on each new esp32 device
+  uint8_t mac[6] = { 0x02, 0x12, 0x34, 0x56, 0x78, 0x9A };  // needs to be unique on each new esp32 device
   wifi.connect(mac);
   setupHa();
 }
@@ -107,6 +139,9 @@ void loop()
   if (millis() - last > 10000)
   {
     last = millis();
+
+    //
+    // co2
     co2 = readCO2();
     Serial.println(co2);
 
@@ -115,9 +150,9 @@ void loop()
       co2Sensor.setValue((int32_t)co2);
     }
 
-    // digitalWrite(RELAY_PIN, HIGH);
-    // delay(2000);
-    // digitalWrite(RELAY_PIN, LOW);
+    //
+    // relay status
+    thermostatStatus.setState(digitalRead(RELAY_PIN) == HIGH);
   }
 
   //
