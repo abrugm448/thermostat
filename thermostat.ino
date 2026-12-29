@@ -18,6 +18,9 @@ HASensorNumber co2Sensor("co2", HASensorNumber::PrecisionP0);
 
 int co2 = -1;
 
+// 5V Relay Module Example
+const int RELAY_PIN = 4;
+
 int readCO2()
 {
   const uint8_t cmd[4] = { 0x11, 0x01, 0x01, 0xED };
@@ -89,6 +92,8 @@ void setup()
 
   Serial2.begin(9600, SERIAL_8N1, 16, 17);  // RX=16, TX=17
 
+  pinMode(RELAY_PIN, OUTPUT); // activate relais pin
+
   uint8_t mac[6] = { 0x02, 0x12, 0x34, 0x56, 0x78, 0x9A };// needs to be unique on each new esp32 device
   wifi.connect(mac);
   setupHa();
@@ -109,6 +114,10 @@ void loop()
     {
       co2Sensor.setValue((int32_t)co2);
     }
+
+    // digitalWrite(RELAY_PIN, HIGH);
+    // delay(2000);
+    // digitalWrite(RELAY_PIN, LOW);
   }
 
   //
